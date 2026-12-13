@@ -240,12 +240,17 @@ function library() {
   const draw = () => {
     const list = items().sort((a, b) => b.added - a.added)
       .filter((it) => !q || [it.name, it.artist, it.color, ...it.tags].join(' ').toLowerCase().includes(q));
-    grid.replaceChildren(...list.map((it) => {
-      const img = h('img', { src: thumb(it.id), alt: nameOf(it), title: nameOf(it) });
+    const cols = [h('div', { class: 'lib-col' }), h('div', { class: 'lib-col' })];
+    const hs = [0, 0];
+    for (const it of list) {
+      const img = h('img', { src: thumb(it.id), alt: nameOf(it), title: nameOf(it), loading: 'lazy', style: { aspectRatio: `${it.w} / ${it.h}` } });
       img.draggable = true;
       img.addEventListener('dragstart', (e) => { e.dataTransfer.setData('application/x-insp', it.id); e.dataTransfer.effectAllowed = 'copy'; });
-      return img;
-    }));
+      const k = hs[0] <= hs[1] ? 0 : 1;
+      cols[k].append(img);
+      hs[k] += it.h / it.w;
+    }
+    grid.replaceChildren(...cols);
   };
   draw();
   return { el, draw };

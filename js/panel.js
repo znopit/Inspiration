@@ -159,7 +159,8 @@ export async function openFull(id, list = null) {
     if (e.key === 'ArrowRight') { i = (i + 1) % ids.length; show(); }
     if (e.key === 'ArrowLeft') { i = (i - 1 + ids.length) % ids.length; show(); }
   };
-  o.replaceChildren(h('div', { class: 'full' , onclick: close }, img, cap));
+  const edit = h('button', { class: 'btn-line full-edit', onclick: (e) => { e.stopPropagation(); const id = ids[i]; close(); openPanel(id); } }, 'Edit');
+  o.replaceChildren(h('div', { class: 'full', onclick: close }, img, cap, edit));
   o.hidden = false;
   document.addEventListener('keydown', key);
   show();

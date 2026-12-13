@@ -9,7 +9,21 @@ import * as boards from './boards.js';
 const app = document.getElementById('app');
 let view = null;
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Updates: the service worker always asks GitHub first, so a normal reload shows the newest code.
+// An app window left open picks up a new version when you come back to it, then reloads once it is safe.
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    const calm = () => document.getElementById('panel').hidden && document.getElementById('overlay').hidden
+      && !isTyping(document.activeElement) && !/^#\/boards\/./.test(location.hash);
+    const tryReload = () => { if (calm()) location.reload(); else setTimeout(tryReload, 5000); };
+    tryReload();
+  });
+}
 
 /* ---------- start: find the folder ---------- */
 function splash(title, text, button, action) {
@@ -154,6 +168,10 @@ function setup() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !isTyping(e.target) && document.getElementById('overlay').hidden) closePanel();
   });
+
+  const toTop = h('button', { class: 'totop', 'aria-label': 'Back to top', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, '↑');
+  document.body.append(toTop);
+  window.addEventListener('scroll', () => toTop.classList.toggle('show', window.scrollY > window.innerHeight * 0.8), { passive: true });
   ['mousemove', 'keydown', 'pointerdown', 'wheel', 'scroll'].forEach((ev) => window.addEventListener(ev, resetIdle, { passive: true }));
 }
 let started = false;

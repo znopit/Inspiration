@@ -1,5 +1,5 @@
 // Network first, cache as fallback, so the app opens offline.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'inspiration-' + VERSION;
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

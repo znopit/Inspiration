@@ -1,38 +1,40 @@
 import { state, items, changed, newBoard, fullUrl, get } from './store.js';
-import { h, no, nameOf, thumb, menuButton, pickWeighted, shuffle, makeDraggable } from './ui.js';
-import { openPanel } from './panel.js';
+import { h, nameOf, thumb, menuButton, pickWeighted, shuffle, makeDraggable } from './ui.js';
+import { openFull } from './panel.js';
 
 // Positions are in "u" = 1% of the page width, so the layout keeps its shape on any screen.
+// Two sizes only: the big words, and small labels. Pictures are the main thing.
 const FIRST = {
-  height: 58,
+  height: 59,
   words: [
-    { text: 'Zoi Z', x: 2.3, y: 4.5, cls: 'ink', h1: true },
-    { text: 'looking', x: 41, y: 4.5, cls: 'blue' },
-    { text: 'closely', x: 50, y: 13.5, cls: 'blue' },
-    { text: 'through', x: 33, y: 27.5, cls: 'ink' },
+    { text: 'Zoi Z', x: 2.3, y: 4, cls: 'ink', h1: true },
+    { text: 'looking', x: 36, y: 4, cls: 'blue' },
+    { text: 'closely', x: 44, y: 13, cls: 'blue' },
+    { text: 'through', x: 40, y: 29, cls: 'ink' },
   ],
-  dash: { x: 29.5, y: 9.6, w: 7 },
+  dash: { x: 27, y: 8.1, w: 6 },
   slots: [
-    { key: 'newest', x: 60, y: 3, w: 13, h: 19, under: true },
-    { key: 'red', x: 2.5, y: 26, w: 15, h: 19 },
-    { key: 'yellow', x: 21, y: 36, w: 10, h: 12 },
-    { key: 'blue', x: 44, y: 39.5, w: 15, h: 14 },
-    { key: 'green', x: 82, y: 26, w: 11, h: 14 },
-    { key: 'pinned', x: 72, y: 41, w: 9, h: 11 },
+    { key: 'newest', x: 64, y: 2.5, w: 16, h: 21.5 },
+    { key: 'red', x: 2.5, y: 17, w: 21, h: 27 },
+    { key: 'yellow', x: 27, y: 29, w: 11, h: 14 },
+    { key: 'blue', x: 41, y: 41, w: 19, h: 15 },
+    { key: 'green', x: 84, y: 26, w: 13, h: 18 },
+    { key: 'pinned', x: 66, y: 42, w: 13, h: 13 },
   ],
 };
 
 const LATER = [
-  { height: 56, word: { x: 2.5, y: 2 }, slots: [
-    { x: 60, y: 3, w: 14, h: 18 }, { x: 80, y: 10, w: 13, h: 16 }, { x: 4, y: 18, w: 17, h: 22 },
-    { x: 28, y: 26, w: 11, h: 14 }, { x: 46, y: 30, w: 16, h: 20 }] },
-  { height: 56, word: { right: 2.5, y: 43 }, slots: [
-    { x: 3, y: 3, w: 14, h: 18 }, { x: 22, y: 12, w: 18, h: 22 }, { x: 46, y: 2, w: 12, h: 15 },
-    { x: 64, y: 8, w: 15, h: 19 }, { x: 84, y: 3, w: 12, h: 16 }, { x: 6, y: 30, w: 10, h: 13 }] },
-  { height: 56, word: { x: 30, y: 22 }, slots: [
-    { x: 3, y: 3, w: 15, h: 19 }, { x: 24, y: 4, w: 10, h: 13 }, { x: 70, y: 2, w: 16, h: 18 },
-    { x: 4, y: 33, w: 12, h: 15 }, { x: 56, y: 36, w: 15, h: 17 }, { x: 85, y: 30, w: 11, h: 14 }] },
+  { height: 57, word: { x: 2.5, y: 2 }, slots: [
+    { x: 56, y: 3, w: 19, h: 24 }, { x: 79, y: 12, w: 18, h: 22 }, { x: 3, y: 16, w: 22, h: 28 },
+    { x: 28, y: 24, w: 15, h: 19 }, { x: 46, y: 31, w: 21, h: 24 }] },
+  { height: 57, word: { right: 2.5, y: 45 }, slots: [
+    { x: 3, y: 3, w: 18, h: 23 }, { x: 24, y: 10, w: 22, h: 27 }, { x: 50, y: 2, w: 15, h: 19 },
+    { x: 68, y: 7, w: 19, h: 24 }, { x: 5, y: 30, w: 14, h: 17 }, { x: 50, y: 24, w: 14, h: 17 }] },
+  { height: 57, word: { x: 30, y: 22.5 }, slots: [
+    { x: 3, y: 3, w: 19, h: 24 }, { x: 25, y: 3, w: 13, h: 16 }, { x: 66, y: 2, w: 20, h: 18 },
+    { x: 4, y: 31, w: 16, h: 20 }, { x: 52, y: 34, w: 19, h: 20 }, { x: 80, y: 28, w: 16, h: 20 }] },
 ];
+const MIN_THEME = 5;
 
 const U = (n) => `calc(var(--u) * ${n})`;
 const place = (s) => ({ left: U(s.x), top: U(s.y), width: U(s.w), height: U(s.h) });
@@ -40,7 +42,9 @@ const place = (s) => ({ left: U(s.x), top: U(s.y), width: U(s.w), height: U(s.h)
 export function render(root) {
   const page = h('div', { class: 'home' });
   const nav = h('div', { class: 'home-top' },
-    h('nav', { class: 'tabs' }, h('a', { href: '#/wall' }, 'Wall'), h('a', { href: '#/index' }, 'Index'), h('a', { href: '#/boards' }, 'Boards')),
+    h('nav', { class: 'tabs' },
+      h('button', { onclick: () => reshuffle() }, 'Shuffle ↻'),
+      h('a', { href: '#/wall' }, 'Wall'), h('a', { href: '#/index' }, 'Index'), h('a', { href: '#/boards' }, 'Boards')),
     menuButton());
   const spreads = h('div', { class: 'spreads' });
   const sentinel = h('div', { class: 'sentinel' });
@@ -53,19 +57,28 @@ export function render(root) {
   const ro = new ResizeObserver(setU);
   ro.observe(page);
 
+  // The menu slips away while scrolling down and comes back on the way up.
+  let lastY = window.scrollY;
+  const onScroll = () => {
+    const y = window.scrollY;
+    nav.classList.toggle('away', y > lastY && y > 120);
+    lastY = y;
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+
   let used, themeQueue, laterIndex;
   const seenNow = [];
 
   const slotEl = (it, s, label) => {
     const fig = h('figure', { class: 'slot', style: place(s), 'data-id': it.id },
       h('img', { src: thumb(it.id), alt: nameOf(it), loading: 'lazy' }));
-    fig.addEventListener('click', () => openPanel(it.id));
+    fig.addEventListener('click', () => openFull(it.id));
     makeDraggable(fig, it.id);
     seenNow.push(it);
     const st = { left: U(s.x), top: U(s.y + s.h + 0.7) };
     const lab = label.href
       ? h('a', { class: 'slot-label', href: label.href, style: st }, label.text, h('sup', {}, label.sup))
-      : h('span', { class: 'slot-label small', style: st }, label.sup);
+      : h('span', { class: 'slot-label small', style: st }, nameOf(it), it.artist ? ' — ' + it.artist : '');
     return [fig, lab];
   };
 
@@ -79,16 +92,11 @@ export function render(root) {
     const all = items();
     const sp = h('section', { class: 'spread first', style: { height: U(FIRST.height) } });
     for (const w of FIRST.words) {
-      sp.append(h(w.h1 ? 'h1' : 'div', { class: 'big ' + w.cls, style: { left: U(w.x), top: U(w.y) } }, w.text));
+      const el = h(w.h1 ? 'h1' : 'div', { class: 'big ' + w.cls, style: { left: U(w.x), top: U(w.y) } }, w.text);
+      if (w.h1) el.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      sp.append(el);
     }
     sp.append(h('div', { class: 'dash', style: { left: U(FIRST.dash.x), top: U(FIRST.dash.y), width: U(FIRST.dash.w) } }));
-    sp.append(
-      h('p', { class: 'intro', style: { left: U(2.5), top: U(17), width: U(27) } }, 'Pictures I pasted in and couldn’t stop looking at. A new handful every visit.'),
-      h('div', { class: 'meta', style: { left: U(2.5), top: U(21.6) } },
-        h('a', { href: '#/wall' }, all.length + ' PICTURES'),
-        h('button', { onclick: reshuffle }, 'SHUFFLE ↻'),
-        h('span', {}, 'CTRL + V TO ADD')),
-    );
     const groups = {
       newest: all.slice().sort((a, b) => b.added - a.added).slice(0, 6),
       pinned: all.filter((it) => it.pinned),
@@ -101,34 +109,38 @@ export function render(root) {
       const href = s.key === 'newest' ? '#/wall' : s.key === 'pinned' ? '#/wall?pinned=1' : '#/wall?color=' + s.key;
       sp.append(...slotEl(it, s, { text: s.key, sup: String(n++).padStart(2, '0'), href }));
     }
-    if (!all.length) sp.append(h('p', { class: 'empty-note', style: { left: U(2.5), top: U(30) } }, 'Copy any picture and press Ctrl + V here.'));
+    if (!all.length) sp.append(h('p', { class: 'empty-note', style: { left: U(2.5), top: U(20) } }, 'Copy any picture and press Ctrl + V here.'));
     return sp;
   };
 
   const themes = () => {
     const all = items();
     const out = [];
-    if (all.length >= 5) out.push({ word: 'forgotten', href: '#/wall?sort=forgotten', pool: () => items() });
+    if (all.length >= MIN_THEME) out.push({ word: 'forgotten', href: '#/wall?sort=forgotten', pool: () => items() });
     const colours = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'mixed', 'neutral']
-      .filter((c) => all.filter((it) => it.color === c).length >= 3)
+      .filter((c) => all.filter((it) => it.color === c).length >= MIN_THEME)
       .map((c) => ({ word: c, href: '#/wall?color=' + c, pool: () => items().filter((it) => it.color === c) }));
     out.push(...shuffle(colours));
-    if (all.filter((it) => it.pinned).length >= 3) out.push({ word: 'pinned', href: '#/wall?pinned=1', pool: () => items().filter((it) => it.pinned) });
+    if (all.filter((it) => it.pinned).length >= MIN_THEME) out.push({ word: 'pinned', href: '#/wall?pinned=1', pool: () => items().filter((it) => it.pinned) });
     return out;
   };
 
-  const later = () => {
+  const later = (tries = 0) => {
     if (!themeQueue.length) { themeQueue = themes(); used = new Set(); }
-    if (!themeQueue.length) return null;
+    if (!themeQueue.length || tries > 12) return null;
     const theme = themeQueue.shift();
-    const tpl = LATER[laterIndex++ % LATER.length];
-    const picks = pickWeighted(theme.pool(), tpl.slots.length, used);
-    if (picks.length < 3) return later();
+    const tpl = LATER[laterIndex % LATER.length];
+    const pool = theme.pool();
+    let picks = pickWeighted(pool, tpl.slots.length, used);
+    // Short of fresh pictures in this theme: let earlier ones come back rather than leave holes.
+    if (picks.length < tpl.slots.length) picks = picks.concat(pickWeighted(pool, tpl.slots.length - picks.length, new Set(picks.map((p) => p.id))));
+    if (picks.length < MIN_THEME) return later(tries + 1);
+    laterIndex++;
     const sp = h('section', { class: 'spread', style: { height: U(tpl.height) } });
     const ws = { top: U(tpl.word.y) };
     if (tpl.word.right != null) ws.right = U(tpl.word.right); else ws.left = U(tpl.word.x);
     sp.append(h('a', { class: 'big ink', href: theme.href, style: ws }, theme.word));
-    picks.forEach((it, i) => sp.append(...slotEl(it, tpl.slots[i], { sup: no(it) })));
+    picks.forEach((it, i) => sp.append(...slotEl(it, tpl.slots[i], {})));
     return sp;
   };
 
@@ -150,11 +162,11 @@ export function render(root) {
   function reshuffle() { window.scrollTo({ top: 0 }); build(); }
 
   build();
-  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && items().length >= 5) more(); }, { rootMargin: '900px' });
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && items().length >= MIN_THEME) more(); }, { rootMargin: '900px' });
   io.observe(sentinel);
 
   return {
-    destroy() { io.disconnect(); ro.disconnect(); },
+    destroy() { io.disconnect(); ro.disconnect(); window.removeEventListener('scroll', onScroll); },
     onChange(why) { if (why === 'add' && window.scrollY < 200) build(); },
   };
 }
@@ -228,7 +240,7 @@ export async function startGallery(manual) {
     cap.textContent = `${no(it)}  ${nameOf(it)}${it.artist ? ' — ' + it.artist : ''}`;
     it.seen = Date.now();
     changed('seen');
-    timer = setTimeout(step, 9000);
+    timer = setTimeout(step, 20000);
   };
   const stop = () => {
     clearTimeout(timer);
