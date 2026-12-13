@@ -1,5 +1,5 @@
 import { state, items, changed, newBoard, fullUrl, get } from './store.js';
-import { h, nameOf, thumb, menuButton, pickWeighted, shuffle, makeDraggable } from './ui.js';
+import { h, no, nameOf, thumb, menuButton, pickWeighted, shuffle } from './ui.js';
 import { openFull } from './panel.js';
 
 // Positions are in "u" = 1% of the page width, so the layout keeps its shape on any screen.
@@ -14,11 +14,11 @@ const FIRST = {
   ],
   dash: { x: 27, y: 8.1, w: 6 },
   slots: [
-    { key: 'newest', x: 64, y: 2.5, w: 16, h: 21.5 },
+    { key: 'newest', x: 78, y: 4, w: 16, h: 21 },
     { key: 'red', x: 2.5, y: 17, w: 21, h: 27 },
     { key: 'yellow', x: 27, y: 29, w: 11, h: 14 },
     { key: 'blue', x: 41, y: 41, w: 19, h: 15 },
-    { key: 'green', x: 84, y: 26, w: 13, h: 18 },
+    { key: 'green', x: 84, y: 30, w: 13, h: 17 },
     { key: 'pinned', x: 66, y: 42, w: 13, h: 13 },
   ],
 };
@@ -36,10 +36,29 @@ const LATER = [
 ];
 const MIN_THEME = 5;
 
+// Words for the day, and for the witch hour (00:00–06:00).
+const WORDS = {
+  day: { newest: 'newest', red: 'red', orange: 'orange', yellow: 'yellow', green: 'green', cyan: 'cyan', blue: 'blue',
+    purple: 'purple', neutral: 'neutral', mixed: 'mixed', pinned: 'treasures', ghosts: 'ghosts' },
+  night: { newest: 'new moon', red: 'embers', orange: 'pumpkins', yellow: 'candles', green: 'potions', cyan: 'ghostlight',
+    blue: 'midnight', purple: 'bruises', neutral: 'bones', mixed: 'spells', pinned: 'treasures', ghosts: 'ghosts' },
+};
+
+export function witchHour() {
+  const pref = localStorage.getItem('witch-hour') || 'auto';
+  if (pref === 'on') return true;
+  if (pref === 'off') return false;
+  const hr = new Date().getHours();
+  return hr < 6;
+}
+
 const U = (n) => `calc(var(--u) * ${n})`;
-const place = (s) => ({ left: U(s.x), top: U(s.y), width: U(s.w), height: U(s.h) });
 
 export function render(root) {
+  const night = witchHour();
+  document.body.classList.toggle('night', night);
+  const W = night ? WORDS.night : WORDS.day;
+
   const page = h('div', { class: 'home' });
   const nav = h('div', { class: 'home-top' },
     h('nav', { class: 'tabs' },
@@ -48,8 +67,9 @@ export function render(root) {
     menuButton());
   const spreads = h('div', { class: 'spreads' });
   const sentinel = h('div', { class: 'sentinel' });
+  const lines = svg('svg', { class: 'threads', 'aria-hidden': 'true' });
   const pocket = buildPocket();
-  page.append(nav, spreads, sentinel);
+  page.append(nav, spreads, lines, sentinel);
   root.replaceChildren(page, pocket.el);
 
   const setU = () => page.style.setProperty('--u', page.clientWidth / 100 + 'px');
@@ -66,21 +86,115 @@ export function render(root) {
   };
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  let used, themeQueue, laterIndex;
+  let used, themeQueue, laterIndex, topZ = 10;
   const seenNow = [];
 
+  /* ---------- one picture: whole, never cropped; hover, drag, resize ---------- */
   const slotEl = (it, s, label) => {
-    const fig = h('figure', { class: 'slot', style: place(s), 'data-id': it.id },
-      h('img', { src: thumb(it.id), alt: nameOf(it), loading: 'lazy' }));
-    fig.addEventListener('click', () => openFull(it.id));
-    makeDraggable(fig, it.id);
+    // Fit the picture's real shape inside the slot's box.
+    const r = it.h / it.w;
+    let w = s.w, hh = w * r;
+    if (hh > s.h) { hh = s.h; w = hh / r; }
+    const img = h('img', { src: thumb(it.id), alt: nameOf(it), draggable: 'false', style: { aspectRatio: `${it.w} / ${it.h}` } });
+    const grip = h('span', { class: 'grip', 'aria-hidden': 'true' });
+    const cap = label.href
+      ? h('a', { class: 'slot-label', href: label.href, draggable: 'false' }, label.text, h('sup', {}, label.sup))
+      : h('span', { class: 'slot-label small' }, nameOf(it), it.artist ? ' — ' + it.artist : '');
+    const el = h('figure', { class: 'slot', 'data-id': it.id, style: { left: U(s.x), top: U(s.y), width: U(w) } },
+      h('div', { class: 'slot-img' }, img, grip), cap);
     seenNow.push(it);
-    const st = { left: U(s.x), top: U(s.y + s.h + 0.7) };
-    const lab = label.href
-      ? h('a', { class: 'slot-label', href: label.href, style: st }, label.text, h('sup', {}, label.sup))
-      : h('span', { class: 'slot-label small', style: st }, nameOf(it), it.artist ? ' — ' + it.artist : '');
-    return [fig, lab];
+
+    el.addEventListener('pointerenter', () => { if (!drag) hover(el, it); });
+    el.addEventListener('pointerleave', () => { if (!drag) unhover(); });
+    el.addEventListener('pointerdown', (e) => startDrag(e, el, it, e.target === grip ? 'size' : 'move'));
+    return el;
   };
+
+  /* ---------- tint + threads on hover ---------- */
+  const paper = night ? '#0B0C14' : '#EEEBE3';
+  function hover(el, it) {
+    document.body.style.backgroundColor = `color-mix(in srgb, ${it.hex || paper} ${night ? 22 : 16}%, ${paper})`;
+    drawThreads(el, it);
+  }
+  function unhover() {
+    document.body.style.backgroundColor = '';
+    lines.replaceChildren();
+  }
+  function centre(el) {
+    const p = page.getBoundingClientRect();
+    const r = el.querySelector('.slot-img').getBoundingClientRect();
+    return { x: r.left - p.left + r.width / 2, y: r.top - p.top + r.height / 2 };
+  }
+  function drawThreads(el, it) {
+    lines.replaceChildren();
+    lines.setAttribute('width', page.scrollWidth);
+    lines.setAttribute('height', page.scrollHeight);
+    const a = centre(el);
+    const artist = it.artist.trim().toLowerCase();
+    const others = [...spreads.querySelectorAll('.slot')].filter((o) => o !== el).map((o) => {
+      const other = get(o.dataset.id);
+      if (!other) return null;
+      const kin = artist && other.artist.trim().toLowerCase() === artist ? 2 : other.color === it.color ? 1 : 0;
+      if (!kin) return null;
+      const b = centre(o);
+      return { b, kin, d: Math.hypot(b.x - a.x, b.y - a.y) };
+    }).filter(Boolean).sort((p, q) => q.kin - p.kin || p.d - q.d).slice(0, 9);
+    for (const { b, kin } of others) {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const bend = Math.min(160, Math.hypot(b.x - a.x, b.y - a.y) * 0.18);
+      const path = svg('path', { d: `M${a.x},${a.y} Q${mx + bend},${my - bend} ${b.x},${b.y}`, class: kin === 2 ? 'kin' : '' });
+      lines.append(path, svg('circle', { cx: b.x, cy: b.y, r: kin === 2 ? 6 : 4 }));
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      requestAnimationFrame(() => { path.style.strokeDashoffset = 0; });
+    }
+    if (others.length) lines.append(svg('circle', { cx: a.x, cy: a.y, r: 7 }));
+  }
+
+  /* ---------- drag pictures around, pull the corner to resize, drop into the pocket ---------- */
+  let drag = null;
+  function startDrag(e, el, it, mode) {
+    if (e.button !== 0 || e.target.closest('a')) return;
+    e.preventDefault();
+    const p = page.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    drag = { el, it, mode, sx: e.clientX, sy: e.clientY, x: r.left - p.left, y: r.top - p.top, w: r.width, moved: false };
+    el.setPointerCapture(e.pointerId);
+    el.style.zIndex = ++topZ;
+    el.addEventListener('pointermove', onDrag);
+    el.addEventListener('pointerup', endDrag, { once: true });
+    el.addEventListener('pointercancel', endDrag, { once: true });
+  }
+  function onDrag(e) {
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    if (!drag.moved) { drag.moved = true; unhover(); drag.el.classList.add('held'); if (drag.mode === 'move') document.body.classList.add('dragging-ours'); }
+    if (drag.mode === 'move') {
+      Object.assign(drag.el.style, { left: drag.x + dx + 'px', top: drag.y + dy + 'px' });
+      pocket.el.classList.toggle('over', pocket.hit(e.clientX, e.clientY));
+    } else {
+      const w = Math.max(80, Math.min(page.clientWidth * 0.9, drag.w + dx));
+      drag.el.style.width = w + 'px';
+      if (w > 600 && !drag.el.dataset.full) {
+        drag.el.dataset.full = '1';
+        fullUrl(drag.it.id).then((u) => { drag && (drag.el.querySelector('img').src = u); }).catch(() => {});
+      }
+    }
+  }
+  function endDrag(e) {
+    const d = drag;
+    drag = null;
+    d.el.removeEventListener('pointermove', onDrag);
+    d.el.classList.remove('held');
+    document.body.classList.remove('dragging-ours');
+    pocket.el.classList.remove('over');
+    if (!d.moved) { if (d.mode === 'move') openFull(d.it.id); return; }
+    if (d.mode === 'move' && pocket.hit(e.clientX, e.clientY)) {
+      pocket.add(d.it.id);
+      Object.assign(d.el.style, { left: d.x + 'px', top: d.y + 'px' }); // hop back to where it was
+    }
+  }
 
   const markSeen = () => {
     const t = Date.now();
@@ -107,7 +221,7 @@ export function render(root) {
       const [it] = pickWeighted(pool, 1, used);
       if (!it) continue;
       const href = s.key === 'newest' ? '#/wall' : s.key === 'pinned' ? '#/wall?pinned=1' : '#/wall?color=' + s.key;
-      sp.append(...slotEl(it, s, { text: s.key, sup: String(n++).padStart(2, '0'), href }));
+      sp.append(slotEl(it, s, { text: W[s.key], sup: String(n++).padStart(2, '0'), href }));
     }
     if (!all.length) sp.append(h('p', { class: 'empty-note', style: { left: U(2.5), top: U(20) } }, 'Copy any picture and press Ctrl + V here.'));
     return sp;
@@ -116,12 +230,12 @@ export function render(root) {
   const themes = () => {
     const all = items();
     const out = [];
-    if (all.length >= MIN_THEME) out.push({ word: 'forgotten', href: '#/wall?sort=forgotten', pool: () => items() });
+    if (all.length >= MIN_THEME) out.push({ word: W.ghosts, href: '#/wall?sort=forgotten', pool: () => items() });
     const colours = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'mixed', 'neutral']
       .filter((c) => all.filter((it) => it.color === c).length >= MIN_THEME)
-      .map((c) => ({ word: c, href: '#/wall?color=' + c, pool: () => items().filter((it) => it.color === c) }));
+      .map((c) => ({ word: W[c], href: '#/wall?color=' + c, pool: () => items().filter((it) => it.color === c) }));
     out.push(...shuffle(colours));
-    if (all.filter((it) => it.pinned).length >= MIN_THEME) out.push({ word: 'pinned', href: '#/wall?pinned=1', pool: () => items().filter((it) => it.pinned) });
+    if (all.filter((it) => it.pinned).length >= MIN_THEME) out.push({ word: W.pinned, href: '#/wall?pinned=1', pool: () => items().filter((it) => it.pinned) });
     return out;
   };
 
@@ -140,7 +254,7 @@ export function render(root) {
     const ws = { top: U(tpl.word.y) };
     if (tpl.word.right != null) ws.right = U(tpl.word.right); else ws.left = U(tpl.word.x);
     sp.append(h('a', { class: 'big ink', href: theme.href, style: ws }, theme.word));
-    picks.forEach((it, i) => sp.append(...slotEl(it, tpl.slots[i], {})));
+    picks.forEach((it, i) => sp.append(slotEl(it, tpl.slots[i], {})));
     return sp;
   };
 
@@ -148,6 +262,7 @@ export function render(root) {
     used = new Set();
     themeQueue = [];
     laterIndex = 0;
+    unhover();
     spreads.replaceChildren(first());
     markSeen();
   }
@@ -166,9 +281,19 @@ export function render(root) {
   io.observe(sentinel);
 
   return {
-    destroy() { io.disconnect(); ro.disconnect(); window.removeEventListener('scroll', onScroll); },
+    destroy() {
+      io.disconnect(); ro.disconnect(); window.removeEventListener('scroll', onScroll);
+      document.body.style.backgroundColor = '';
+      document.body.classList.remove('night');
+    },
     onChange(why) { if (why === 'add' && window.scrollY < 200) build(); },
   };
+}
+
+function svg(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
 }
 
 /* ---------- the pocket: drag pictures in, open them on a board ---------- */
@@ -206,8 +331,13 @@ function buildPocket() {
     if (!state.pocket.includes(id)) state.pocket.push(id);
     draw();
   });
+  const hit = (x, y) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left - 20 && x <= r.right + 20 && y >= r.top - 20 && y <= r.bottom + 20;
+  };
+  const add = (id) => { if (!state.pocket.includes(id)) state.pocket.push(id); draw(); };
   draw();
-  return { el, draw };
+  return { el, draw, hit, add };
 }
 
 /* ---------- gallery: a slow, full-screen show ---------- */

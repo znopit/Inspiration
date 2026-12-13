@@ -1,6 +1,6 @@
 import { state, trashed } from './store.js';
 
-export const VERSION = 'v2';
+export const VERSION = 'v3';
 
 // h('div', { class: 'x', onclick: fn }, child, 'text', ...)
 export function h(tag, attrs = {}, ...kids) {
@@ -41,6 +41,12 @@ export function menuButton() {
     const tn = trashed().length;
     list.replaceChildren(
       item('Gallery', () => window.dispatchEvent(new CustomEvent('gallery', { detail: { manual: true } }))),
+      item('Witch hour · ' + ({ auto: 'midnight to 6', on: 'always', off: 'never' })[localStorage.getItem('witch-hour') || 'auto'], () => {
+        const next = { auto: 'on', on: 'off', off: 'auto' }[localStorage.getItem('witch-hour') || 'auto'];
+        localStorage.setItem('witch-hour', next);
+        if (location.hash.startsWith('#/home') || !location.hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+        else location.hash = '#/home';
+      }),
       item('Trash' + (tn ? ' · ' + tn : ''), () => { location.hash = '#/wall?trash=1'; }),
       item('Look for new files', () => window.dispatchEvent(new CustomEvent('rescan'))),
       item('Choose another folder', () => window.dispatchEvent(new CustomEvent('refolder'))),
@@ -51,7 +57,7 @@ export function menuButton() {
     e.stopPropagation();
     if (list.hidden) fill();
     list.hidden = !list.hidden;
-  } }, 'MENU', h('span', { class: 'burger', 'aria-hidden': 'true' }));
+  } }, 'Menu');
   document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) list.hidden = true; });
   wrap.append(btn, list);
   return wrap;
