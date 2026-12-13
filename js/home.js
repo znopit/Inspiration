@@ -39,9 +39,9 @@ const MIN_THEME = 5;
 // Words for the day, and for the witch hour (00:00–06:00).
 const WORDS = {
   day: { newest: 'newest', red: 'red', orange: 'orange', yellow: 'yellow', green: 'green', cyan: 'cyan', blue: 'blue',
-    purple: 'purple', neutral: 'neutral', mixed: 'mixed', pinned: 'treasures', ghosts: 'ghosts' },
+    purple: 'purple', neutral: 'neutral', mixed: 'mixed', pinned: 'treasures', ghosts: 'the attic' },
   night: { newest: 'new moon', red: 'embers', orange: 'pumpkins', yellow: 'candles', green: 'potions', cyan: 'ghostlight',
-    blue: 'midnight', purple: 'bruises', neutral: 'bones', mixed: 'spells', pinned: 'treasures', ghosts: 'ghosts' },
+    blue: 'midnight', purple: 'bruises', neutral: 'bones', mixed: 'spells', pinned: 'relics', ghosts: 'ghosts' },
 };
 
 export function witchHour() {

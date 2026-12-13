@@ -1,5 +1,5 @@
 // Network first, cache as fallback, so the app opens offline.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'inspiration-' + VERSION;
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
