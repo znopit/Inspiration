@@ -71,9 +71,8 @@ export function render(root) {
     menuButton());
   const spreads = h('div', { class: 'spreads' });
   const sentinel = h('div', { class: 'sentinel' });
-  const lines = svg('svg', { class: 'threads', 'aria-hidden': 'true' });
   const pocket = buildPocket();
-  page.append(nav, spreads, lines, sentinel);
+  page.append(nav, spreads, sentinel);
   root.replaceChildren(page, pocket.el);
 
   const setU = () => page.style.setProperty('--u', page.clientWidth / 100 + 'px');
@@ -114,55 +113,14 @@ export function render(root) {
     return el;
   };
 
-  /* ---------- tint + threads on hover ---------- */
+  /* ---------- tint on hover ---------- */
   const paper = night ? '#0B0C14' : '#EEEBE3';
   function hover(el, it) {
     document.body.style.backgroundColor = `color-mix(in srgb, ${it.hex || paper} ${night ? 22 : 16}%, ${paper})`;
-    drawThreads(el, it);
   }
   function unhover() {
     document.body.style.backgroundColor = '';
-    lines.replaceChildren();
   }
-  function centre(el) {
-    const p = page.getBoundingClientRect();
-    const r = el.querySelector('.slot-img').getBoundingClientRect();
-    return { x: r.left - p.left + r.width / 2, y: r.top - p.top + r.height / 2 };
-  }
-  function drawThreads(el, it) {
-    lines.replaceChildren();
-    lines.setAttribute('width', page.scrollWidth);
-    lines.setAttribute('height', page.scrollHeight);
-    const a = centre(el);
-    const artist = it.artist.trim().toLowerCase();
-    const others = [...spreads.querySelectorAll('.slot')].filter((o) => o !== el).map((o) => {
-      const other = get(o.dataset.id);
-      if (!other) return null;
-      const kin = artist && other.artist.trim().toLowerCase() === artist ? 2 : other.color === it.color ? 1 : 0;
-      if (!kin) return null;
-      const b = centre(o);
-      return { b, kin, d: Math.hypot(b.x - a.x, b.y - a.y) };
-    }).filter(Boolean);
-    // Same artist first. Only when there is none, a few faint dashed lines to the same colour.
-    const byArtist = others.filter((o) => o.kin === 2);
-    const chosen = (byArtist.length ? byArtist : others.filter((o) => o.kin === 1).sort((p, q) => p.d - q.d).slice(0, 4)).slice(0, 12);
-    others.length = 0;
-    others.push(...chosen);
-    for (const { b, kin } of others) {
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const bend = Math.min(160, Math.hypot(b.x - a.x, b.y - a.y) * 0.18);
-      const path = svg('path', { d: `M${a.x},${a.y} Q${mx + bend},${my - bend} ${b.x},${b.y}`, class: kin === 2 ? 'kin' : 'hue' });
-      lines.append(path, svg('circle', { cx: b.x, cy: b.y, r: kin === 2 ? 6 : 3, class: kin === 2 ? '' : 'hue' }));
-      if (kin === 2) {
-        const len = path.getTotalLength();
-        path.style.strokeDasharray = len;
-        path.style.strokeDashoffset = len;
-        requestAnimationFrame(() => { path.style.strokeDashoffset = 0; });
-      }
-    }
-    if (others.length) lines.append(svg('circle', { cx: a.x, cy: a.y, r: 7 }));
-  }
-
   /* ---------- drag pictures around, pull the corner to resize, drop into the pocket ---------- */
   let drag = null;
   function startDrag(e, el, it, mode) {
@@ -297,12 +255,6 @@ export function render(root) {
     },
     onChange(why) { if (why === 'add' && window.scrollY < 200) build(); },
   };
-}
-
-function svg(tag, attrs = {}) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  return el;
 }
 
 /* ---------- the pocket: drag pictures in, open them on a board ---------- */
