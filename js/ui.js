@@ -1,6 +1,6 @@
 import { state, trashed } from './store.js';
 
-export const VERSION = 'v5';
+export const VERSION = 'v6';
 
 // h('div', { class: 'x', onclick: fn }, child, 'text', ...)
 export function h(tag, attrs = {}, ...kids) {

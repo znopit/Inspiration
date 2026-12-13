@@ -2,6 +2,7 @@
 @font-face { font-family: 'Inter Display'; src: url(../fonts/InterDisplay-Medium.woff) format('woff'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'Inter Display'; src: url(../fonts/InterDisplay-SemiBold.woff) format('woff'); font-weight: 600; font-display: swap; }
 @font-face { font-family: 'Inter'; src: url(../fonts/Inter-Regular.woff) format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter Display'; src: url(../fonts/InterDisplay-Black.woff) format('woff'); font-weight: 900; font-display: swap; }
 @font-face { font-family: 'Crimson Italic'; src: url(../fonts/CrimsonText-Italic.woff) format('woff'); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: 'Inter'; src: url(../fonts/Inter-Medium.woff) format('woff'); font-weight: 500; font-display: swap; }
 
@@ -240,7 +241,14 @@ body[data-view="boards"] .totop { display: none; }
 
 /* ---------- witch hour (Home only, 00:00–06:00 or from MENU) ---------- */
 body.night { background: #0B0C14; color: #EFE7D6; }
-body.night .big { font-family: 'Crimson Italic', Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
+body.night .big { font-weight: 900; font-size: calc(var(--u) * 10); letter-spacing: -0.035em; }
+body.night .big .ch { display: inline-block; filter: url(#flesh); transform-origin: 50% 85%; will-change: transform; animation: breathe 4.4s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1, 1); }
+  42% { transform: scale(1.035, 1.08) translateY(-1.2%); }
+  58% { transform: scale(1.025, 1.06) translateY(-0.8%); }
+}
+@media (prefers-reduced-motion: reduce) { body.night .big .ch { animation: none; } }
 body.night .big.ink, body.night a.big { color: #EFE7D6; }
 body.night .big.blue { color: #D4F25A; }
 body.night a.big:hover { color: #D4F25A; }

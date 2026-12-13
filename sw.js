@@ -1,12 +1,12 @@
 // Network first, cache as fallback, so the app opens offline.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'inspiration-' + VERSION;
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/store.js', 'js/color.js', 'js/ui.js', 'js/panel.js',
   'js/home.js', 'js/wall.js', 'js/index.js', 'js/boards.js',
   'fonts/InterDisplay-Medium.woff', 'fonts/InterDisplay-SemiBold.woff',
-  'fonts/Inter-Regular.woff', 'fonts/Inter-Medium.woff', 'fonts/CrimsonText-Italic.woff',
+  'fonts/Inter-Regular.woff', 'fonts/Inter-Medium.woff', 'fonts/CrimsonText-Italic.woff', 'fonts/InterDisplay-Black.woff',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'
 ];
 

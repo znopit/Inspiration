@@ -54,9 +54,35 @@ export function witchHour() {
 
 const U = (n) => `calc(var(--u) * ${n})`;
 
+// At night every letter of the big words breathes on its own rhythm.
+// Only transform is animated (cheap for the GPU); the fleshy edge is an SVG filter drawn once per letter.
+function fleshLetters(el, text) {
+  el.replaceChildren(...[...text].map((ch, i) => h('span', { class: 'ch', style: {
+    animationDelay: `${-(i * 0.41 + Math.random() * 1.5).toFixed(2)}s`,
+    animationDuration: `${(3.8 + Math.random() * 1.6).toFixed(2)}s`,
+  } }, ch === ' ' ? '\u00A0' : ch)));
+  return el;
+}
+function ensureFleshFilter() {
+  if (document.getElementById('flesh-defs')) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.id = 'flesh-defs';
+  s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.setAttribute('aria-hidden', 'true');
+  s.style.position = 'absolute';
+  s.innerHTML = `<defs><filter id="flesh" x="-25%" y="-25%" width="150%" height="150%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.013" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="3.2" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/>
+  </filter></defs>`;
+  document.body.append(s);
+}
+
 export function render(root) {
   const night = witchHour();
   document.body.classList.toggle('night', night);
+  if (night) ensureFleshFilter();
   const W = night ? WORDS.night : WORDS.day;
 
   const page = h('div', { class: 'home' });
@@ -173,7 +199,8 @@ export function render(root) {
     const all = items();
     const sp = h('section', { class: 'spread first', style: { height: U(FIRST.height) } });
     for (const w of FIRST.words) {
-      const el = h(w.h1 ? 'h1' : 'div', { class: 'big ' + w.cls, style: { left: U(w.x), top: U(w.y) } }, w.text);
+      const el = h(w.h1 ? 'h1' : 'div', { class: 'big ' + w.cls, style: { left: U(w.x), top: U(w.y) }, 'aria-label': w.text }, w.text);
+      if (night) fleshLetters(el, w.text);
       if (w.h1) el.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
       sp.append(el);
     }
@@ -220,7 +247,9 @@ export function render(root) {
     const sp = h('section', { class: 'spread', style: { height: U(tpl.height) } });
     const ws = { top: U(tpl.word.y) };
     if (tpl.word.right != null) ws.right = U(tpl.word.right); else ws.left = U(tpl.word.x);
-    sp.append(h('a', { class: 'big ink', href: theme.href, style: ws }, theme.word));
+    const word = h('a', { class: 'big ink', href: theme.href, style: ws, 'aria-label': theme.word }, theme.word);
+    if (night) fleshLetters(word, theme.word);
+    sp.append(word);
     picks.forEach((it, i) => sp.append(slotEl(it, tpl.slots[i], {})));
     return sp;
   };
