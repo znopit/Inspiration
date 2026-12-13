@@ -68,6 +68,9 @@ img { display: block; }
 .home-top { position: fixed; top: 26px; right: var(--pad); z-index: 40; display: flex; align-items: center; gap: 28px; transition: transform .3s ease, opacity .3s ease; }
 .home-top.away { transform: translateY(-160%); opacity: 0; }
 .home-top .tabs button { font-size: 15px; font-weight: 500; }
+.home-top .daynight { font-size: 18px; line-height: 1; width: 28px; }
+.home-top .daynight:hover { color: var(--blue); }
+body.night .home-top .daynight:hover { color: #D4F25A; }
 .home-top .tabs a { color: var(--ink); }
 .spread { position: relative; }
 .big { position: absolute; margin: 0; font-size: calc(var(--u) * 11); font-weight: 600; line-height: 0.85; letter-spacing: -0.045em; white-space: nowrap; }
@@ -93,7 +96,9 @@ a.big:hover { color: var(--blue); }
 .slot:hover .slot-label.small { opacity: 1; }
 .threads { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; overflow: visible; }
 .threads path { fill: none; stroke: var(--blue); stroke-width: 1.4; transition: stroke-dashoffset .8s ease; }
-.threads path.kin { stroke-width: 2.4; }
+.threads path.kin { stroke-width: 2; }
+.threads path.hue { stroke-width: 1; stroke-dasharray: 3 6; opacity: .55; }
+.threads circle.hue { opacity: .55; }
 .threads circle { fill: var(--blue); }
 a.slot-label:hover { color: var(--blue); }
 .sentinel { height: 1px; }

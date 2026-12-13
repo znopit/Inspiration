@@ -63,6 +63,10 @@ export function render(root) {
   const nav = h('div', { class: 'home-top' },
     h('nav', { class: 'tabs' },
       h('button', { onclick: () => reshuffle() }, 'Shuffle ↻'),
+      h('button', { class: 'daynight', title: night ? 'Back to day' : 'Witch hour', 'aria-label': night ? 'Back to day' : 'Witch hour', onclick: () => {
+        localStorage.setItem('witch-hour', night ? 'off' : 'on');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } }, night ? '☀' : '☾'),
       h('a', { href: '#/wall' }, 'Wall'), h('a', { href: '#/index' }, 'Index'), h('a', { href: '#/boards' }, 'Boards')),
     menuButton());
   const spreads = h('div', { class: 'spreads' });
@@ -138,16 +142,23 @@ export function render(root) {
       if (!kin) return null;
       const b = centre(o);
       return { b, kin, d: Math.hypot(b.x - a.x, b.y - a.y) };
-    }).filter(Boolean).sort((p, q) => q.kin - p.kin || p.d - q.d).slice(0, 9);
+    }).filter(Boolean);
+    // Same artist first. Only when there is none, a few faint dashed lines to the same colour.
+    const byArtist = others.filter((o) => o.kin === 2);
+    const chosen = (byArtist.length ? byArtist : others.filter((o) => o.kin === 1).sort((p, q) => p.d - q.d).slice(0, 4)).slice(0, 12);
+    others.length = 0;
+    others.push(...chosen);
     for (const { b, kin } of others) {
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const bend = Math.min(160, Math.hypot(b.x - a.x, b.y - a.y) * 0.18);
-      const path = svg('path', { d: `M${a.x},${a.y} Q${mx + bend},${my - bend} ${b.x},${b.y}`, class: kin === 2 ? 'kin' : '' });
-      lines.append(path, svg('circle', { cx: b.x, cy: b.y, r: kin === 2 ? 6 : 4 }));
-      const len = path.getTotalLength();
-      path.style.strokeDasharray = len;
-      path.style.strokeDashoffset = len;
-      requestAnimationFrame(() => { path.style.strokeDashoffset = 0; });
+      const path = svg('path', { d: `M${a.x},${a.y} Q${mx + bend},${my - bend} ${b.x},${b.y}`, class: kin === 2 ? 'kin' : 'hue' });
+      lines.append(path, svg('circle', { cx: b.x, cy: b.y, r: kin === 2 ? 6 : 3, class: kin === 2 ? '' : 'hue' }));
+      if (kin === 2) {
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len;
+        requestAnimationFrame(() => { path.style.strokeDashoffset = 0; });
+      }
     }
     if (others.length) lines.append(svg('circle', { cx: a.x, cy: a.y, r: 7 }));
   }
@@ -157,9 +168,7 @@ export function render(root) {
   function startDrag(e, el, it, mode) {
     if (e.button !== 0 || e.target.closest('a')) return;
     e.preventDefault();
-    const p = page.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    drag = { el, it, mode, sx: e.clientX, sy: e.clientY, x: r.left - p.left, y: r.top - p.top, w: r.width, moved: false };
+    drag = { el, it, mode, sx: e.clientX, sy: e.clientY, x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, moved: false };
     el.setPointerCapture(e.pointerId);
     el.style.zIndex = ++topZ;
     el.addEventListener('pointermove', onDrag);
