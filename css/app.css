@@ -264,3 +264,9 @@ body.night .grip { background: #0B0C14; border-color: #D4F25A; }
 body.night .pocket { background: #0B0C14; border-color: #EFE7D6; }
 body.night .totop { background: #EFE7D6; color: #0B0C14; }
 body.night .slot-img img { background: #14151F; }
+
+/* board: take-off button on the selected picture; library colour dots */
+.handle.remove { right: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 18px; line-height: 1; cursor: pointer; display: none; place-items: center; }
+.piece.sel .handle.remove { display: grid; }
+.handle.remove:hover { background: var(--danger); }
+.lib-dots { display: flex; gap: 2px; flex-wrap: wrap; }

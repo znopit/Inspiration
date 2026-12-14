@@ -1,5 +1,6 @@
 import { state, items, get, board, newBoard, changed, fullUrl } from './store.js';
 import { h, thumb, header, toast, isTyping, nameOf } from './ui.js';
+import { COLORS } from './color.js';
 
 /* ---------- list of boards ---------- */
 export function render(root, params, id) {
@@ -58,7 +59,7 @@ function editor(root, id) {
   const top = h('div', { class: 'board-top' },
     h('a', { class: 'link', href: '#/boards' }, '← Boards'), title,
     h('div', { class: 'board-actions' },
-      h('span', { class: 'kicker hint' }, 'DRAG · SCROLL TO ZOOM · [ ] LAYERS · DEL'),
+      h('span', { class: 'kicker hint' }, 'DRAG · SCROLL TO ZOOM · [ ] LAYERS · × TAKES OFF'),
       libBtn,
       h('button', { class: 'btn-line', onclick: exportPng }, 'Export PNG'),
       h('button', { class: 'btn-danger', onclick: removeBoard }, 'Delete board')));
@@ -79,7 +80,8 @@ function editor(root, id) {
       const el = h('div', { class: 'piece', 'data-k': p.k },
         img,
         h('span', { class: 'handle scale', 'aria-hidden': 'true' }),
-        h('span', { class: 'handle rotate', 'aria-hidden': 'true' }));
+        h('span', { class: 'handle rotate', 'aria-hidden': 'true' }),
+        h('button', { class: 'handle remove', 'aria-label': 'Take off the board', title: 'Take off the board' }, '×'));
       pieceEls.set(p.k, el);
       position(p);
       world.append(el);
@@ -105,6 +107,11 @@ function editor(root, id) {
     const pt = toWorld(e);
     if (!el) { select(null); drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }; stage.setPointerCapture(e.pointerId); return; }
     const p = piece(el.dataset.k);
+    if (e.target.classList.contains('remove')) {
+      b.items = b.items.filter((q) => q.k !== p.k); selected = null; draw(); touch();
+      e.preventDefault();
+      return;
+    }
     select(p.k);
     if (p.z !== topZ()) { p.z = topZ() + 1; position(p); }
     const mode = e.target.classList.contains('scale') ? 'scale' : e.target.classList.contains('rotate') ? 'rotate' : 'move';
@@ -232,13 +239,21 @@ function editor(root, id) {
 
 function library() {
   const grid = h('div', { class: 'lib-grid' });
-  let q = '';
+  let q = '', colour = '';
+  const dots = h('div', { class: 'lib-dots' });
+  const drawDots = () => dots.replaceChildren(...COLORS.map((c) => h('button', {
+    class: 'dot-btn' + (colour === c.key ? ' on' : ''), title: c.label, 'aria-label': c.label,
+    onclick: () => { colour = colour === c.key ? '' : c.key; drawDots(); draw(); },
+  }, h('i', { style: { background: c.dot } }))));
+  drawDots();
   const el = h('aside', { class: 'lib' },
     h('div', { class: 'kicker' }, 'LIBRARY · DRAG ONTO THE BOARD'),
     h('input', { class: 'lib-search', placeholder: 'Search', 'aria-label': 'Search the library', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }),
+    dots,
     grid);
   const draw = () => {
     const list = items().sort((a, b) => b.added - a.added)
+      .filter((it) => !colour || it.color === colour)
       .filter((it) => !q || [it.name, it.artist, it.color, ...it.tags].join(' ').toLowerCase().includes(q));
     const cols = [h('div', { class: 'lib-col' }), h('div', { class: 'lib-col' })];
     const hs = [0, 0];
